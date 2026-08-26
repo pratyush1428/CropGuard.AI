@@ -1,11 +1,23 @@
 """
 CropGuard AI - Prediction Router
 POST /api/predict
-Supports Quick Scan & Advanced Multi-Image Diagnosis
+Supports Quick Scan & Advanced Multi-Image Diagnosis with rate limiting & server-side security checks
 """
 import io
 import time
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+import uuid
+from collections import defaultdict
+from typing import Dict, List
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from PIL import Image
+from sqlalchemy.orm import Session
+
+import io
+import time
+import uuid
+from collections import defaultdict
+from typing import Dict, List
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from PIL import Image
 from sqlalchemy.orm import Session
 
@@ -20,26 +32,91 @@ from backend.app.services.severity_service import calculate_disease_severity
 
 router = APIRouter(prefix="/predict", tags=["Prediction Engine"])
 
+# Lightweight in-memory sliding window rate limiter: IP -> timestamps
+_RATE_LIMIT_STORE: Dict[str, List[float]] = defaultdict(list)
+RATE_LIMIT_WINDOW_SEC = 60
+MAX_REQUESTS_PER_WINDOW = 60
+
+ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+def check_rate_limit(request: Request):
+    """Simple rate limiter to prevent API endpoint flooding."""
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    now = time.time()
+    
+    # Filter timestamps outside the sliding window
+    timestamps = [t for t in _RATE_LIMIT_STORE[client_ip] if now - t < RATE_LIMIT_WINDOW_SEC]
+    if len(timestamps) >= MAX_REQUESTS_PER_WINDOW:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Please wait a moment before uploading more images."
+        )
+    timestamps.append(now)
+    _RATE_LIMIT_STORE[client_ip] = timestamps
+
 
 @router.post("", response_model=PredictionResponse)
-async def predict_image(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def predict_image(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    # Rate Limit Check
+    check_rate_limit(request)
+
     if not file.filename:
-        raise HTTPException(status_code=400, detail="Uploaded file must have a filename.")
+        raise HTTPException(status_code=400, detail="Uploaded file must have a valid filename.")
 
-    ext = file.filename.split(".")[-1].lower()
+    # 1. Server-side extension check
+    ext = file.filename.split(".")[-1].lower() if "." in file.filename else ""
     if ext not in settings.ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=400, detail=f"Unsupported file extension .{ext}. Allowed: {settings.ALLOWED_EXTENSIONS}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file extension .{ext}. Allowed: {settings.ALLOWED_EXTENSIONS}"
+        )
 
+    # 2. MIME type check
+    if file.content_type and file.content_type.lower() not in ALLOWED_MIME_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid MIME type {file.content_type}. Only JPG, PNG, and WEBP images are supported."
+        )
+
+    # 3. File size check
     image_bytes = await file.read()
     if len(image_bytes) > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
-        raise HTTPException(status_code=400, detail=f"File exceeds maximum size limit of {settings.MAX_UPLOAD_SIZE_MB}MB.")
+        raise HTTPException(
+            status_code=400,
+            detail=f"File exceeds maximum size limit of {settings.MAX_UPLOAD_SIZE_MB}MB."
+        )
 
     start_time = time.time()
 
+    # 4. Image Bomb Protection & Actual Image Decoding Verification
+    Image.MAX_IMAGE_PIXELS = 25_000_000  # Max 25 megapixels decompression limit
     try:
+        # Verify image integrity
+        img_verify = Image.open(io.BytesIO(image_bytes))
+        img_verify.verify()
+        
+        # Re-open for conversion & dimension check
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        if pil_img.width > 5000 or pil_img.height > 5000:
+            raise HTTPException(
+                status_code=400,
+                detail="Image dimensions exceed maximum allowed limit of 5000x5000 pixels."
+            )
+    except HTTPException:
+        raise
     except Exception:
-        raise HTTPException(status_code=400, detail="Invalid image payload. Unable to decode image file.")
+        raise HTTPException(
+            status_code=400,
+            detail="Unable to analyze this image file. Please provide a valid, uncorrupted leaf photo."
+        )
+
+    # Generate safe internal filename to prevent path traversal
+    safe_internal_filename = f"leaf_{uuid.uuid4().hex[:12]}.{ext}"
 
     # Model inference provider call
     provider = get_prediction_provider()
@@ -55,9 +132,9 @@ async def predict_image(file: UploadFile = File(...), db: Session = Depends(get_
     # Structured recommendations
     recommendations = generate_recommendations(prediction_result["disease"], prediction_result["severity"])
 
-    # Persist diagnosis record to SQLite database
+    # Persist diagnosis record to SQLite database safely
     db_record = Diagnosis(
-        image_filename=file.filename,
+        image_filename=safe_internal_filename,
         crop=prediction_result["crop"],
         disease=prediction_result["disease"],
         confidence=prediction_result["confidence"],

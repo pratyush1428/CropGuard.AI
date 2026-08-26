@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, GitCompare, Calendar, ShieldCheck, ArrowRight, ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { TrendingUp, GitCompare, Calendar, ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { t } from '../i18n';
 
@@ -68,11 +68,11 @@ export const CropTimelineView: React.FC = () => {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'Improving':
-        return <ArrowDownRight className="w-5 h-5 text-emerald-400" />;
+        return <ArrowDownRight className="w-5 h-5 text-emerald-400" aria-hidden="true" />;
       case 'Worsening':
-        return <ArrowUpRight className="w-5 h-5 text-red-400" />;
+        return <ArrowUpRight className="w-5 h-5 text-red-400" aria-hidden="true" />;
       default:
-        return <Minus className="w-5 h-5 text-amber-400" />;
+        return <Minus className="w-5 h-5 text-amber-400" aria-hidden="true" />;
     }
   };
 
@@ -80,23 +80,23 @@ export const CropTimelineView: React.FC = () => {
     <div className="w-full max-w-6xl mx-auto space-y-6">
       
       {/* Header Banner */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 flex items-center justify-between">
+      <header className="glass-panel p-6 rounded-3xl border border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-emerald-400">
-            <TrendingUp className="w-7 h-7" />
+            <TrendingUp className="w-7 h-7" aria-hidden="true" />
           </div>
           <div>
             <h2 className="text-2xl font-black text-white">{t('timeline.title')}</h2>
             <p className="text-xs text-slate-400">Track longitudinal severity progress and verify treatment outcome effectiveness.</p>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Comparison Tool Summary */}
       {comparison && (
-        <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
+        <section aria-label="Scan Comparison Summary" className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <GitCompare className="w-5 h-5 text-emerald-400" />
+            <GitCompare className="w-5 h-5 text-emerald-400" aria-hidden="true" />
             <span>{t('timeline.scan_comparison')}</span>
           </h3>
 
@@ -139,17 +139,17 @@ export const CropTimelineView: React.FC = () => {
           <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs text-slate-300 leading-relaxed italic">
             "{comparison.wording}"
           </div>
-        </div>
+        </section>
       )}
 
       {/* Severity Line Chart */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
+      <section aria-label="Disease Severity Chart" className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-emerald-400" />
+          <TrendingUp className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           <span>{t('timeline.severity_progression')}</span>
         </h3>
 
-        <div className="h-64 w-full pt-4">
+        <div className="h-64 w-full pt-4" aria-label="Longitudinal crop disease severity percentage line chart">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
@@ -164,45 +164,40 @@ export const CropTimelineView: React.FC = () => {
             </LineChart>
           </ResponsiveContainer>
         </div>
-      </div>
+      </section>
 
-      {/* Chronological Scan Record Cards */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
-        <h3 className="text-lg font-bold text-white">Chronological Diagnostic Log</h3>
+      {/* Accessible Text Summary Log Table for Screen Readers */}
+      <section aria-label="Diagnostic Log Table" className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
+        <h3 className="text-lg font-bold text-white">Chronological Diagnostic Log Summary</h3>
 
-        <div className="space-y-3">
-          {timeline.map((item) => (
-            <div key={item.id} className="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-slate-400">
-                  <Calendar className="w-5 h-5 text-emerald-400" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">{item.crop} — {item.disease}</h4>
-                  <span className="text-xs text-slate-400">{new Date(item.date).toLocaleString()} • Field: {item.field_group}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 text-xs">
-                <div>
-                  <span className="text-slate-500 block">Severity %</span>
-                  <span className="font-bold text-amber-400">{item.severity_percent}% ({item.severity_level})</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">Scan Type</span>
-                  <span className="font-semibold text-emerald-400 uppercase">{item.scan_type}</span>
-                </div>
-                {item.treatment_applied && (
-                  <div>
-                    <span className="text-slate-500 block">Treatment</span>
-                    <span className="font-medium text-slate-200">{item.treatment_applied}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left text-slate-300">
+            <caption className="sr-only">Chronological crop disease diagnostic record log history</caption>
+            <thead className="bg-slate-900 text-slate-400 uppercase font-semibold border-b border-slate-800">
+              <tr>
+                <th className="p-3">Date</th>
+                <th className="p-3">Crop</th>
+                <th className="p-3">Diagnosis</th>
+                <th className="p-3">Severity %</th>
+                <th className="p-3">Scan Type</th>
+                <th className="p-3">Treatment Applied</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/80">
+              {timeline.map((item) => (
+                <tr key={item.id} className="hover:bg-slate-900/50">
+                  <td className="p-3 text-slate-400">{new Date(item.date).toLocaleDateString()}</td>
+                  <td className="p-3 font-medium text-white">{item.crop}</td>
+                  <td className="p-3">{item.disease}</td>
+                  <td className="p-3 font-bold text-amber-400">{item.severity_percent}% ({item.severity_level})</td>
+                  <td className="p-3 uppercase font-semibold text-emerald-400">{item.scan_type}</td>
+                  <td className="p-3 text-slate-300">{item.treatment_applied || 'Standard Bio-spray'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
 
     </div>
   );

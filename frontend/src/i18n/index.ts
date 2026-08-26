@@ -11,6 +11,9 @@ let currentLanguage: Language = (localStorage.getItem('cropguard_language') as L
 export const setLangState = (lang: Language) => {
   currentLanguage = lang;
   localStorage.setItem('cropguard_language', lang);
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+  }
 };
 
 export const getLangState = (): Language => {

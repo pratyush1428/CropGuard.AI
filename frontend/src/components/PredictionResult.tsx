@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ShieldAlert, AlertTriangle, CheckCircle2, Flame, Eye, EyeOff, 
-  ChevronDown, ChevronUp, Cpu, Thermometer, Wind, UserCheck, Activity, Percent, Layers
+  ChevronDown, ChevronUp, Cpu, UserCheck, Activity, Layers
 } from 'lucide-react';
 import { Language, PredictionResultData } from '../types';
 import { t } from '../i18n';
@@ -21,6 +21,16 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
   const severityPercent = data.severity_percent !== undefined ? Math.round(data.severity_percent) : 37;
   const severityLevel = data.severity_level || (severityPercent === 0 ? 'healthy' : severityPercent <= 25 ? 'low' : severityPercent <= 50 ? 'moderate' : severityPercent <= 75 ? 'high' : 'severe');
   const scanType = data.scan_type || 'quick';
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showEscalationModal) {
+        setShowEscalationModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showEscalationModal]);
 
   const getLocalizedDiseaseName = () => {
     if (lang === 'ta') {
@@ -50,18 +60,18 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6">
+    <section aria-label="Prediction Results" className="w-full max-w-4xl mx-auto space-y-6">
       
       {/* Top Banner: Real Model vs Demo & Scan Type Badges */}
       <div className="flex flex-wrap items-center justify-between glass-card px-5 py-3 rounded-2xl border border-slate-800 gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
-          <Activity className="w-4 h-4 text-emerald-400" />
+          <Activity className="w-4 h-4 text-emerald-400" aria-hidden="true" />
           <span>Crop Diagnostic Output</span>
         </div>
         <div className="flex items-center gap-2">
           {/* Scan Type Badge */}
           <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-            <Layers className="w-3 h-3" />
+            <Layers className="w-3 h-3" aria-hidden="true" />
             <span className="capitalize">{scanType === 'advanced' ? 'Advanced Scan' : 'Quick Scan'}</span>
           </span>
           {/* Provider Badge */}
@@ -79,7 +89,7 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Diagnosis Card */}
-        <div className="glass-panel p-6 rounded-3xl space-y-5 border border-slate-800 relative overflow-hidden">
+        <article className="glass-panel p-6 rounded-3xl space-y-5 border border-slate-800 relative overflow-hidden">
           
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -115,7 +125,7 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
               <span className={`text-base font-bold mt-1 block ${
                 data.risk_level === 'High' ? 'text-red-400' : data.risk_level === 'Medium' ? 'text-amber-400' : 'text-emerald-400'
               }`}>
-                {data.risk_level}
+                {data.risk_level === 'High' ? '🔴 High Risk' : data.risk_level === 'Medium' ? '🟡 Medium Risk' : '🟢 Low Risk'}
               </span>
             </div>
 
@@ -153,23 +163,24 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
             })}
           </div>
 
-        </div>
+        </article>
 
         {/* Grad-CAM Explainability Card */}
-        <div className="glass-panel p-6 rounded-3xl space-y-4 border border-slate-800 flex flex-col justify-between">
+        <article className="glass-panel p-6 rounded-3xl space-y-4 border border-slate-800 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Flame className="w-5 h-5 text-amber-400" />
-                <span className="text-sm font-bold text-white">
+                <Flame className="w-5 h-5 text-amber-400" aria-hidden="true" />
+                <h3 className="text-sm font-bold text-white">
                   {isRealModel ? 'Explainable Visual Heatmap (Grad-CAM)' : 'Grad-CAM Attention Heatmap'}
-                </span>
+                </h3>
               </div>
               <button
                 onClick={() => setShowGradcam(!showGradcam)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center gap-1 transition-colors"
+                aria-label={showGradcam ? 'Hide Grad-CAM heatmap' : 'Show Grad-CAM heatmap'}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 min-h-[44px]"
               >
-                {showGradcam ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {showGradcam ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 <span>Toggle Heatmap</span>
               </button>
             </div>
@@ -177,7 +188,7 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
             {/* Heatmap Image Container */}
             <div className="relative w-full h-56 rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 flex items-center justify-center">
               {showGradcam && data.gradcam_heatmap_url ? (
-                <img src={data.gradcam_heatmap_url} alt="Grad-CAM Attention Map" className="w-full h-full object-cover" />
+                <img src={data.gradcam_heatmap_url} alt="Grad-CAM visual attention heatmap highlighting leaf disease regions" className="w-full h-full object-cover" />
               ) : (
                 <div className="text-center p-4 text-slate-400 text-xs">
                   Attention heatmap hidden. Click toggle to view regions influencing AI diagnosis.
@@ -191,14 +202,14 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
             "Highlighted red/yellow regions show leaf areas heavily influencing model prediction. Visual heatmaps assist human inspection and do not replace field laboratory verification."
           </div>
 
-        </div>
+        </article>
 
       </div>
 
       {/* Actionable Treatment Recommendations */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
+      <article className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          <CheckCircle2 className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           <span>Recommended Management Actions</span>
         </h3>
 
@@ -220,25 +231,28 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
         <div className="pt-2 flex justify-end">
           <button
             onClick={() => setShowEscalationModal(true)}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-400 border border-emerald-500/30 flex items-center gap-2 transition-all shadow-lg"
+            aria-label="Escalate diagnostic report to Krishi Vigyan Kendra agronomist"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-400 border border-emerald-500/30 flex items-center gap-2 transition-all shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 min-h-[44px]"
           >
-            <UserCheck className="w-4 h-4" />
+            <UserCheck className="w-4 h-4" aria-hidden="true" />
             <span>Escalate to KVK Agronomist</span>
           </button>
         </div>
-      </div>
+      </article>
 
       {/* Technical Details Accordion */}
       <div className="glass-card rounded-2xl border border-slate-800 overflow-hidden">
         <button
           onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
-          className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-slate-300 hover:bg-slate-800/40 transition-colors"
+          aria-expanded={showTechnicalDetails}
+          aria-label="Toggle technical execution architecture details"
+          className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-slate-300 hover:bg-slate-800/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 min-h-[44px]"
         >
           <div className="flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-emerald-400" />
+            <Cpu className="w-4 h-4 text-emerald-400" aria-hidden="true" />
             <span>Technical Execution Architecture Details</span>
           </div>
-          {showTechnicalDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          {showTechnicalDetails ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
         </button>
 
         {showTechnicalDetails && (
@@ -265,11 +279,16 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
 
       {/* Expert Review Modal */}
       {showEscalationModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="escalation-dialog-title"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <div className="glass-panel p-6 rounded-3xl max-w-md w-full border border-slate-800 space-y-4">
             <div className="flex items-center gap-3 text-emerald-400">
-              <UserCheck className="w-6 h-6" />
-              <h3 className="text-lg font-bold text-white">Escalate to Agricultural Officer</h3>
+              <UserCheck className="w-6 h-6" aria-hidden="true" />
+              <h3 id="escalation-dialog-title" className="text-lg font-bold text-white">Escalate to Agricultural Officer</h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Your leaf diagnosis report (#DX-{data.diagnosis_id || '301'}) has been packaged with Grad-CAM heatmaps and sent to your regional Krishi Vigyan Kendra (KVK) Agronomist for secondary validation.
@@ -280,7 +299,8 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setShowEscalationModal(false)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl"
+                aria-label="Close escalation dialog"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 min-h-[44px]"
               >
                 Close & Return
               </button>
@@ -289,6 +309,6 @@ export const PredictionResult: React.FC<PredictionResultProps> = ({ data, lang }
         </div>
       )}
 
-    </div>
+    </section>
   );
 };

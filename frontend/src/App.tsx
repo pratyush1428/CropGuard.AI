@@ -1,24 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { Dashboard } from './components/Dashboard';
 import { LeafUploader } from './components/LeafUploader';
 import { PredictionResult } from './components/PredictionResult';
-import { ModelPerformance } from './components/ModelPerformance';
-import { History } from './components/History';
-import { Alerts } from './components/Alerts';
-import { Settings } from './components/Settings';
-import { WeatherSoil } from './components/WeatherSoil';
-import { CropSuitabilityView } from './components/CropSuitabilityView';
-import { TreatmentPlanner } from './components/TreatmentPlanner';
-import { IoTMonitoring } from './components/IoTMonitoring';
-import { CropTimelineView } from './components/CropTimelineView';
-import { EarlyWarningForecast } from './components/EarlyWarningForecast';
-import { OfficerDashboard } from './components/OfficerDashboard';
 import { RikoChatbot } from './components/RikoChatbot';
 import { ResponsibleAIDisclaimer } from './components/ResponsibleAIDisclaimer';
+import { RefreshCw } from 'lucide-react';
 
 import { PredictionResultData, ModelStatus } from './types';
-import { Language, getLangState, setLangState, t } from './i18n';
+import { Language, getLangState, setLangState } from './i18n';
+
+// React Lazy Loading for secondary feature tabs to optimize initial bundle size & load performance
+const WeatherSoil = lazy(() => import('./components/WeatherSoil').then(m => ({ default: m.WeatherSoil })));
+const CropSuitabilityView = lazy(() => import('./components/CropSuitabilityView').then(m => ({ default: m.CropSuitabilityView })));
+const TreatmentPlanner = lazy(() => import('./components/TreatmentPlanner').then(m => ({ default: m.TreatmentPlanner })));
+const IoTMonitoring = lazy(() => import('./components/IoTMonitoring').then(m => ({ default: m.IoTMonitoring })));
+const CropTimelineView = lazy(() => import('./components/CropTimelineView').then(m => ({ default: m.CropTimelineView })));
+const EarlyWarningForecast = lazy(() => import('./components/EarlyWarningForecast').then(m => ({ default: m.EarlyWarningForecast })));
+const OfficerDashboard = lazy(() => import('./components/OfficerDashboard').then(m => ({ default: m.OfficerDashboard })));
+const History = lazy(() => import('./components/History').then(m => ({ default: m.History })));
+const Alerts = lazy(() => import('./components/Alerts').then(m => ({ default: m.Alerts })));
+const Settings = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })));
+
+const ComponentFallback = () => (
+  <div className="flex items-center justify-center p-12 text-slate-400 gap-2">
+    <RefreshCw className="w-5 h-5 text-emerald-400 animate-spin motion-reduce:animate-none" />
+    <span className="text-xs font-semibold">Loading CropGuard Module...</span>
+  </div>
+);
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
@@ -110,6 +119,14 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
+      {/* Skip to Main Content Link for Keyboard Navigation */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:bg-emerald-600 focus:text-white focus:rounded-xl focus:font-bold focus:shadow-2xl focus:outline-none focus:ring-2 focus:ring-emerald-400"
+      >
+        Skip to main content
+      </a>
+
       {/* Navigation Bar */}
       <Navbar
         currentTab={currentTab}
@@ -122,66 +139,69 @@ export const App: React.FC = () => {
       />
 
       {/* Main Content Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Backend API Error Banner */}
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Backend API Error Banner with role="alert" */}
         {apiError && (
-          <div className="bg-rose-950/80 border border-rose-800 text-rose-200 p-4 rounded-xl text-sm flex items-center justify-between shadow-lg">
+          <div role="alert" className="bg-rose-950/80 border border-rose-800 text-rose-200 p-4 rounded-xl text-sm flex items-center justify-between shadow-lg">
             <div>
               <strong className="block text-rose-300 font-bold">CropGuard AI Service Notice</strong>
               <span>{apiError}</span>
             </div>
             <button
               onClick={() => setApiError(null)}
-              className="bg-rose-900 hover:bg-rose-800 text-white text-xs px-3 py-1.5 rounded-lg"
+              aria-label="Dismiss service error notice"
+              className="bg-rose-900 hover:bg-rose-800 text-white text-xs px-3 py-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 min-h-[36px]"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Tab Router */}
-        {currentTab === 'dashboard' && <Dashboard onNavigate={setCurrentTab} />}
+        {/* Tab Router wrapped in React Suspense */}
+        <Suspense fallback={<ComponentFallback />}>
+          {currentTab === 'dashboard' && <Dashboard onNavigate={setCurrentTab} />}
 
-        {currentTab === 'analyze' && (
-          <div className="space-y-8">
-            <LeafUploader onImageSelected={handleImageSelected} isAnalyzing={isAnalyzing} lang={language} />
+          {currentTab === 'analyze' && (
+            <div className="space-y-8">
+              <LeafUploader onImageSelected={handleImageSelected} isAnalyzing={isAnalyzing} lang={language} />
 
-            {predictionData && (
-              <PredictionResult
-                data={predictionData}
-                lang={language}
-              />
-            )}
-          </div>
-        )}
+              {predictionData && (
+                <PredictionResult
+                  data={predictionData}
+                  lang={language}
+                />
+              )}
+            </div>
+          )}
 
-        {currentTab === 'weather-soil' && <WeatherSoil />}
+          {currentTab === 'weather-soil' && <WeatherSoil />}
 
-        {currentTab === 'suitable-crops' && <CropSuitabilityView />}
+          {currentTab === 'suitable-crops' && <CropSuitabilityView />}
 
-        {currentTab === 'treatment-planner' && (
-          <TreatmentPlanner
-            initialCrop={predictionData?.crop || 'Tomato'}
-            initialDisease={predictionData?.disease || 'Early Blight'}
-            diagnosisId={predictionData?.diagnosis_id}
-          />
-        )}
+          {currentTab === 'treatment-planner' && (
+            <TreatmentPlanner
+              initialCrop={predictionData?.crop || 'Tomato'}
+              initialDisease={predictionData?.disease || 'Early Blight'}
+              diagnosisId={predictionData?.diagnosis_id}
+            />
+          )}
 
-        {currentTab === 'iot' && <IoTMonitoring />}
+          {currentTab === 'iot' && <IoTMonitoring />}
 
-        {currentTab === 'timeline' && <CropTimelineView />}
+          {currentTab === 'timeline' && <CropTimelineView />}
 
-        {currentTab === 'early-warning' && <EarlyWarningForecast />}
+          {currentTab === 'early-warning' && <EarlyWarningForecast />}
 
-        {currentTab === 'admin' && <OfficerDashboard />}
+          {currentTab === 'admin' && <OfficerDashboard />}
 
-        {currentTab === 'history' && <History />}
+          {currentTab === 'history' && <History />}
 
-        {currentTab === 'alerts' && <Alerts lang={language} />}
+          {currentTab === 'alerts' && <Alerts lang={language} />}
 
-        {currentTab === 'settings' && (
-          <Settings lang={language} onLanguageChange={handleLanguageChange} modelStatus={modelStatus} />
-        )}
+          {currentTab === 'settings' && (
+            <Settings lang={language} onLanguageChange={handleLanguageChange} modelStatus={modelStatus} />
+          )}
+        </Suspense>
       </main>
 
       {/* Riko AI Assistant Floating Chatbot */}

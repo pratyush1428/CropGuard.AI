@@ -4,8 +4,9 @@ Explainable Multilingual AI Crop Decision Support & Advanced Farm Intelligence S
 """
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from backend.app.config import settings
 from backend.app.database import init_db
@@ -19,12 +20,25 @@ from backend.ml.inference import get_inference_engine
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Adds standard security headers to every outgoing API response."""
+    async def dispatch(self, request: Request, call_next):
+        response: Response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://*.vercel.app"
+        return response
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logging.info("Initializing CropGuard AI Database...")
     init_db()
     
-    logging.info("Initializing ML Model Engine (Lazy Load check)...")
+    logging.info("Initializing ML Model Engine...")
     try:
         engine = get_inference_engine()
         logging.info(f"Model Engine initialized. Loaded status: {engine.is_loaded}")
@@ -42,12 +56,24 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS middleware for React frontend communication
+# Custom Security Headers Middleware
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Explicit CORS configuration avoiding production wildcards
+ALLOWED_ORIGINS = [
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "https://*.vercel.app",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
