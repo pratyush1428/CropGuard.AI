@@ -1,0 +1,10 @@
+Class,Precision,Recall,F1,Support
+Tomato___Early_blight,1.0,0.9,0.9474,10
+Tomato___Late_blight,0.9,0.9,0.9,10
+Tomato___Leaf_Mold,0.9091,1.0,0.9524,10
+Tomato___healthy,1.0,0.8,0.8889,10
+Potato___Early_blight,0.8333,1.0,0.9091,10
+Potato___Late_blight,1.0,0.7,0.8235,10
+Potato___healthy,0.75,0.9,0.8182,10
+Pepper___Bacterial_spot,0.9091,1.0,0.9524,10
+Pepper___healthy,1.0,1.0,1.0,10

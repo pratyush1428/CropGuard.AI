@@ -1,0 +1,75 @@
+{
+  "test_accuracy": 0.9111,
+  "macro_precision": 0.9224,
+  "macro_recall": 0.9111,
+  "macro_f1": 0.9102,
+  "weighted_precision": 0.9224,
+  "weighted_recall": 0.9111,
+  "weighted_f1": 0.9102,
+  "total_test_samples": 90,
+  "class_metrics": [
+    {
+      "class": "Tomato___Early_blight",
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "support": 10
+    },
+    {
+      "class": "Tomato___Late_blight",
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "support": 10
+    },
+    {
+      "class": "Tomato___Leaf_Mold",
+      "precision": 0.9091,
+      "recall": 1.0,
+      "f1": 0.9524,
+      "support": 10
+    },
+    {
+      "class": "Tomato___healthy",
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "support": 10
+    },
+    {
+      "class": "Potato___Early_blight",
+      "precision": 0.8333,
+      "recall": 1.0,
+      "f1": 0.9091,
+      "support": 10
+    },
+    {
+      "class": "Potato___Late_blight",
+      "precision": 1.0,
+      "recall": 0.7,
+      "f1": 0.8235,
+      "support": 10
+    },
+    {
+      "class": "Potato___healthy",
+      "precision": 0.75,
+      "recall": 0.9,
+      "f1": 0.8182,
+      "support": 10
+    },
+    {
+      "class": "Pepper___Bacterial_spot",
+      "precision": 0.9091,
+      "recall": 1.0,
+      "f1": 0.9524,
+      "support": 10
+    },
+    {
+      "class": "Pepper___healthy",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    }
+  ]
+}
